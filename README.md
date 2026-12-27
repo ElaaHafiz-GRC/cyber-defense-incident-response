@@ -16,6 +16,14 @@ Northstar Paper is fictional. This exercise uses synthetic data to demonstrate a
 
 Inspect FIN-07 in the event register and open case 4. Compare the account creation at 09:20 with the logging interruption at 09:26. Ask for a change authorization before inferring intent. In local mode record the analyst rationale, resolve both linked alerts and log recovery before closure. Raise the sign-in threshold from 8 to 15 and assess which alert disappears.
 
+## Snapshot findings
+
+74 of 1,000 event batches match rules. Only five remain active across the queue. Two cases remain open. Match volume alone would exaggerate analyst workload.
+
+**Recommended next step** — Review the two FIN-07 events together and compare them with the change calendar. Preserve the original times, record competing explanations and validate logging recovery.
+
+These results describe the bundled synthetic exercise. Time-based values can change on local refresh or rebuild.
+
 ## Guided review
 
 1. Use the summary and chart to identify the largest concentration. Select a nonempty bar to inspect its records.
