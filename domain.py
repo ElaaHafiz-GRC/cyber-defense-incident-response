@@ -6,7 +6,7 @@ base = {"Name": "text", "Owner": "text"}
 signals = [
     "Failed sign-ins",
     "Unexpected account creation",
-    "Security logging disabled",
+    "Windows event log disabled",
 ]
 forms = {
     "Events": {
@@ -41,7 +41,7 @@ seed = [
         signals,
         ["Authentication spike", "Account lifecycle anomaly", "Audit silence"],
         ["8", "1", "1"],
-        ["T1110", "T1136", "T1562.002"],
+        ["T1110", "T1136", "T1685.001"],
         ["75", "85", "95"],
     )
 ]
@@ -222,3 +222,92 @@ def analyze(rows):
         "Open cases": sum(x["label"] != "Closed" for x in cases.values()),
         "Enabled rules": len(rules),
     }
+
+
+def dashboard(title, caption, scope, group, flag, chart, series, guidance):
+    buckets = {}
+    for x in scope:
+        k = group(x)
+        item = buckets.setdefault(k, dict(name=k, ids=[], total=0))
+        item["total"] += 1
+        if flag(x):
+            item["ids"].append(x["id"])
+    return dict(
+        title=title,
+        caption=caption,
+        buckets=sorted(buckets.values(), key=lambda b: -len(b["ids"])),
+        chart=chart,
+        series=series,
+        guidance=guidance,
+    )
+
+
+from datetime import timedelta
+
+for j, asset in enumerate(["OPS-17", "WH-09", "PAY-12", "ENG-08", "FIN-03", "CRM-11"]):
+    seed.append(
+        (
+            "Cases",
+            asset + " historical review",
+            "Shift " + str(j % 3 + 1),
+            ["Major", "Minor", "Critical"][j % 3],
+            "Closed",
+            "Confirm ticket and preserve logs. Validate recovery with service owner.",
+            "June exercise · linked activity reviewed and monitoring restored.",
+        )
+    )
+for j in range(993):
+    stamp = datetime(2026, 6, 5) + timedelta(minutes=10 * j)
+    k = 2 if j % 91 == 0 else 1 if j % 37 == 0 else 0
+    count = 1 if k else 11 + j % 7 if j % 32 == 0 else 1 + j % 5
+    hit = k or count >= 8
+    case = 13 + j % 6 if hit else 0
+    asset = (
+        ["OPS-17", "WH-09", "PAY-12", "ENG-08", "FIN-03", "CRM-11"][j % 6]
+        if hit
+        else f"SVC-{j % 83:02}"
+    )
+    state = ("Resolved" if j % 3 else "False positive") if hit else "New"
+    note = (
+        (
+            "Validated service recovery"
+            if state == "Resolved"
+            else "Authorized change confirmed"
+        )
+        if hit
+        else "Routine retry batch"
+    )
+    seed.append(
+        (
+            "Events",
+            f"{asset} / {signals[k]} / {j + 1:03}",
+            "Shift " + str(1 + stamp.hour // 8),
+            stamp.isoformat(timespec="minutes"),
+            asset,
+            signals[k],
+            str(count),
+            state,
+            str(case),
+            note,
+        )
+    )
+
+
+def insight(rows):
+    from collections import Counter
+
+    events = [x for x in rows if x["kind"] == "Events"]
+    hits = Counter(
+        x["data"]["UTC time"][5:10] for x in events if x["label"] != "Telemetry"
+    )
+    days = sorted({x["data"]["UTC time"][5:10] for x in events})
+    return dashboard(
+        "Active investigation queue",
+        "Unresolved matches / all batches by signal",
+        events,
+        lambda x: x["data"]["Signal"],
+        lambda x: x["score"] > 0,
+        "Matched batches · UTC month-day",
+        [(day, hits[day]) for day in days],
+        "Review correlated signals in case 4. Preserve the timeline, verify authorization and document recovery before closure.",
+    )
